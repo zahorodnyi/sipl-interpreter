@@ -1,9 +1,12 @@
+use serde::Serialize;
+
 use crate::ast::Program;
 use crate::diagnostic::Diagnostic;
 use crate::interpreter::{State, run_with_observer};
 use crate::span::SourceSpan;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "event")]
 pub enum Event {
     BeforeStatement {
         span: SourceSpan,
