@@ -1,0 +1,17 @@
+[package]
+name = "sipl-cli"
+description = "Command-line interface for the SIPL language"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "sipl"
+path = "src/main.rs"
+
+[dependencies]
+sipl-core.workspace = true
+
+[lints]
+workspace = true
