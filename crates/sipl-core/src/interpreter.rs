@@ -3,34 +3,56 @@ use std::collections::BTreeMap;
 use crate::ast::*;
 use crate::diagnostic::Diagnostic;
 use crate::span::SourceSpan;
+use crate::trace::Event;
 
 pub const DEFAULT_MAX_STEPS: u64 = 1_000_000;
 
 pub type State = BTreeMap<String, i64>;
 
 pub fn run(program: &Program, state: State, max_steps: u64) -> Result<State, Diagnostic> {
+    run_with_observer(program, state, max_steps, &mut |_| {})
+}
+
+pub fn run_with_observer(
+    program: &Program,
+    state: State,
+    max_steps: u64,
+    observer: &mut dyn FnMut(Event),
+) -> Result<State, Diagnostic> {
     let mut machine = Machine {
         state,
         steps: 0,
         max_steps,
+        observer,
     };
     machine.exec(&program.body)?;
+    (machine.observer)(Event::Finished {
+        state: machine.state.clone(),
+    });
     Ok(machine.state)
 }
 
-struct Machine {
+struct Machine<'a> {
     state: State,
     steps: u64,
     max_steps: u64,
+    observer: &'a mut dyn FnMut(Event),
 }
 
-impl Machine {
+impl Machine<'_> {
     fn exec(&mut self, stmt: &Stmt) -> Result<(), Diagnostic> {
         self.tick(stmt.span)?;
+        (self.observer)(Event::BeforeStatement { span: stmt.span });
         match &stmt.kind {
             StmtKind::Assign { target, value } => {
-                let value = self.eval_a(value)?;
-                self.state.insert(target.name.clone(), value);
+                let new = self.eval_a(value)?;
+                let old = self.state.insert(target.name.clone(), new);
+                (self.observer)(Event::VariableChanged {
+                    name: target.name.clone(),
+                    old,
+                    new,
+                    span: stmt.span,
+                });
             }
             StmtKind::Seq(first, second) => {
                 self.exec(first)?;
@@ -41,21 +63,31 @@ impl Machine {
                 then_branch,
                 else_branch,
             } => {
-                if self.eval_b(cond)? {
+                if self.condition(cond)? {
                     self.exec(then_branch)?;
                 } else {
                     self.exec(else_branch)?;
                 }
             }
             StmtKind::While { cond, body } => {
-                while self.eval_b(cond)? {
+                while self.condition(cond)? {
                     self.exec(body)?;
                 }
             }
             StmtKind::Block(inner) => self.exec(inner)?,
             StmtKind::Skip => {}
         }
+        (self.observer)(Event::AfterStatement { span: stmt.span });
         Ok(())
+    }
+
+    fn condition(&mut self, cond: &BExpr) -> Result<bool, Diagnostic> {
+        let value = self.eval_b(cond)?;
+        (self.observer)(Event::ConditionEvaluated {
+            span: cond.span,
+            value,
+        });
+        Ok(value)
     }
 
     fn tick(&mut self, span: SourceSpan) -> Result<(), Diagnostic> {
