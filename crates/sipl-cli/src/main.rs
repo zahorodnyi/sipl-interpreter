@@ -4,7 +4,9 @@ use std::process::ExitCode;
 
 use clap::{Args, Parser, Subcommand};
 use serde_json::{Map, Value, json};
-use sipl_core::{DEFAULT_MAX_STEPS, Diagnostic, Event, SourceSpan, State, parse, run, trace};
+use sipl_core::{
+    DEFAULT_MAX_STEPS, Diagnostic, Event, ParseTree, SourceSpan, State, parse, run, trace,
+};
 
 #[derive(Parser)]
 #[command(name = "sipl", version, about = "Toolkit for the SIPL language")]
@@ -25,6 +27,16 @@ enum Command {
     Run(Exec),
     #[command(about = "Run a program and print every execution event")]
     Trace(Exec),
+    #[command(about = "Print the derivation tree of a program")]
+    Tree {
+        file: PathBuf,
+        #[arg(
+            long,
+            conflicts_with = "json",
+            help = "Print the tree in Graphviz DOT format"
+        )]
+        dot: bool,
+    },
 }
 
 #[derive(Args)]
@@ -39,7 +51,7 @@ struct Exec {
 impl Command {
     fn file(&self) -> &Path {
         match self {
-            Command::Parse { file } | Command::Check { file } => file,
+            Command::Parse { file } | Command::Check { file } | Command::Tree { file, .. } => file,
             Command::Run(exec) | Command::Trace(exec) => &exec.file,
         }
     }
@@ -145,6 +157,19 @@ fn execute(command: &Command, source: &str) -> Report {
             ..Report::default()
         }
         .field("program", json!(program)),
+        Command::Tree { dot, .. } => {
+            let tree = ParseTree::build(&program, source);
+            let text = if *dot {
+                tree.to_dot(source)
+            } else {
+                tree.to_text(source)
+            };
+            Report {
+                text: text.trim_end().to_owned(),
+                ..Report::default()
+            }
+            .field("tree", json!(tree))
+        }
         Command::Check { .. } => Report {
             text: "ok".to_owned(),
             ..Report::default()
