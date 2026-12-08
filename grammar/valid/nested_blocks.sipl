@@ -1,0 +1,6 @@
+begin
+  begin
+    begin skip end;
+    X := 1
+  end
+end

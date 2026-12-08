@@ -1,0 +1,3 @@
+begin
+  while N > 0 do N := N - 1
+end

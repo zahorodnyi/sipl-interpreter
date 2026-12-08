@@ -1,0 +1,7 @@
+begin
+  while I > 0 do
+  begin
+    if I > 5 then S := S + I else S := S - I;
+    I := I - 1
+  end
+end
