@@ -1,0 +1,9 @@
+begin
+  R := 1;
+  K := 2 * N;
+  while K > 0 do
+  begin
+    R := R * K;
+    K := K - 2
+  end
+end

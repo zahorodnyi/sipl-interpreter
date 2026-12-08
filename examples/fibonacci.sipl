@@ -1,0 +1,11 @@
+begin
+  F := 0;
+  G := 1;
+  while N > 0 do
+  begin
+    T := F + G;
+    F := G;
+    G := T;
+    N := N - 1
+  end
+end
