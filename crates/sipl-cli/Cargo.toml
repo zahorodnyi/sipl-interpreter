@@ -12,6 +12,8 @@ path = "src/main.rs"
 
 [dependencies]
 sipl-core.workspace = true
+clap.workspace = true
+serde_json.workspace = true
 
 [lints]
 workspace = true
