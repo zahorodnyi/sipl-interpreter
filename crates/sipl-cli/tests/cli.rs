@@ -230,3 +230,19 @@ fn tree_json_and_dot_formats() {
 fn tree_reports_syntax_errors() {
     assert_eq!(code(&sipl(&["tree", "grammar/invalid/missing_do.sipl"])), 1);
 }
+
+#[test]
+fn term_prints_course_notation() {
+    let output = sipl(&["term", "examples/power.sipl"]);
+    assert_eq!(code(&output), 0);
+    assert_eq!(
+        stdout(&output),
+        "AS^R(1) · WH(S^2(gr, Y⇒, 0), AS^R(S^2(mult, R⇒, X⇒)) · AS^Y(S^2(sub, Y⇒, 1)))\n"
+    );
+
+    let (status, value) = json(&["term", "grammar/valid/skip.sipl"]);
+    assert_eq!(status, 0);
+    assert_eq!(keys(&value), ["notation", "ok", "term"]);
+    assert_eq!(value["notation"], "id");
+    assert_eq!(value["term"], "Id");
+}

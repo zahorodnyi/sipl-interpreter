@@ -5,7 +5,7 @@ use std::process::ExitCode;
 use clap::{Args, Parser, Subcommand};
 use serde_json::{Map, Value, json};
 use sipl_core::{
-    DEFAULT_MAX_STEPS, Diagnostic, Event, ParseTree, SourceSpan, State, parse, run, trace,
+    DEFAULT_MAX_STEPS, Diagnostic, Event, ParseTree, SourceSpan, State, parse, run, sem_p, trace,
 };
 
 #[derive(Parser)]
@@ -27,6 +27,8 @@ enum Command {
     Run(Exec),
     #[command(about = "Run a program and print every execution event")]
     Trace(Exec),
+    #[command(about = "Print the semantic term of a program")]
+    Term { file: PathBuf },
     #[command(about = "Print the derivation tree of a program")]
     Tree {
         file: PathBuf,
@@ -51,7 +53,10 @@ struct Exec {
 impl Command {
     fn file(&self) -> &Path {
         match self {
-            Command::Parse { file } | Command::Check { file } | Command::Tree { file, .. } => file,
+            Command::Parse { file }
+            | Command::Check { file }
+            | Command::Term { file }
+            | Command::Tree { file, .. } => file,
             Command::Run(exec) | Command::Trace(exec) => &exec.file,
         }
     }
@@ -169,6 +174,16 @@ fn execute(command: &Command, source: &str) -> Report {
                 ..Report::default()
             }
             .field("tree", json!(tree))
+        }
+        Command::Term { .. } => {
+            let term = sem_p(&program);
+            let notation = term.to_string();
+            Report {
+                text: notation.clone(),
+                ..Report::default()
+            }
+            .field("notation", json!(notation))
+            .field("term", json!(term))
         }
         Command::Check { .. } => Report {
             text: "ok".to_owned(),
