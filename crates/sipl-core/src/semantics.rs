@@ -156,7 +156,10 @@ impl Term {
                 f.write_str(")")
             }
             Term::Id => f.write_str("id"),
-            Term::Const(n) => write!(f, "{n}"),
+            Term::Const(n) => n
+                .to_string()
+                .chars()
+                .try_for_each(|c| write!(f, "{c}\u{0305}")),
             Term::Denaming(name) => write!(f, "{name}⇒"),
             Term::Superposition { op, args } => {
                 write!(f, "S^{}({}", args.len(), op.name())?;
@@ -194,17 +197,17 @@ mod tests {
     fn builds_course_example_term() {
         assert_eq!(
             term("begin R := 1; while Y > 0 do begin R := R * X; Y := Y - 1 end end"),
-            "AS^R(1) · WH(S^2(gr, Y⇒, 0), AS^R(S^2(mult, R⇒, X⇒)) · AS^Y(S^2(sub, Y⇒, 1)))"
+            "AS^R(1̅) · WH(S^2(gr, Y⇒, 0̅), AS^R(S^2(mult, R⇒, X⇒)) · AS^Y(S^2(sub, Y⇒, 1̅)))"
         );
     }
 
     #[test]
     fn covers_every_statement_rule() {
         assert_eq!(term("begin skip end"), "id");
-        assert_eq!(term("begin X := -3 end"), "AS^X(-3)");
+        assert_eq!(term("begin X := -3 end"), "AS^X(-̅3̅)");
         assert_eq!(
             term("begin if X = 0 then skip else X := X + 1 end"),
-            "IF(S^2(eq, X⇒, 0), id, AS^X(S^2(add, X⇒, 1)))"
+            "IF(S^2(eq, X⇒, 0̅), id, AS^X(S^2(add, X⇒, 1̅)))"
         );
         assert_eq!(term("begin begin skip end; skip end"), "(id) · id");
     }
@@ -213,7 +216,7 @@ mod tests {
     fn covers_every_condition_rule() {
         assert_eq!(
             term("begin while ¬(X = 0) ∨ Y > 1 do skip end"),
-            "WH(S^2(or, S^1(neg, S^2(eq, X⇒, 0)), S^2(gr, Y⇒, 1)), id)"
+            "WH(S^2(or, S^1(neg, S^2(eq, X⇒, 0̅)), S^2(gr, Y⇒, 1̅)), id)"
         );
     }
 
@@ -230,7 +233,7 @@ mod tests {
     fn nested_blocks_keep_grouping_outside_arguments() {
         assert_eq!(
             term("begin begin A := 1; B := 2 end; C := 3 end"),
-            "(AS^A(1) · AS^B(2)) · AS^C(3)"
+            "(AS^A(1̅) · AS^B(2̅)) · AS^C(3̅)"
         );
     }
 }

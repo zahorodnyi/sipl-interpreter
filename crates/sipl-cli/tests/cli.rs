@@ -237,7 +237,7 @@ fn term_prints_course_notation() {
     assert_eq!(code(&output), 0);
     assert_eq!(
         stdout(&output),
-        "AS^R(1) · WH(S^2(gr, Y⇒, 0), AS^R(S^2(mult, R⇒, X⇒)) · AS^Y(S^2(sub, Y⇒, 1)))\n"
+        "AS^R(1̅) · WH(S^2(gr, Y⇒, 0̅), AS^R(S^2(mult, R⇒, X⇒)) · AS^Y(S^2(sub, Y⇒, 1̅)))\n"
     );
 
     let (status, value) = json(&["term", "grammar/valid/skip.sipl"]);

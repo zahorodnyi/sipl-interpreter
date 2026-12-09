@@ -103,7 +103,9 @@ pub fn tokenize(source: &str) -> Result<Vec<Token>, Diagnostic> {
                 TokenKind::Number(value)
             }
             c if c.is_alphabetic() || c == '_' => {
-                end = consume_while(&mut chars, end, |n| n.is_alphanumeric() || n == '_');
+                end = consume_while(&mut chars, end, |n| {
+                    n.is_alphabetic() || n.is_ascii_digit() || n == '_'
+                });
                 keyword_or_ident(&source[start..end])
             }
             other => {
@@ -222,6 +224,12 @@ mod tests {
             kinds("x_1 X2"),
             vec![Ident("x_1".into()), Ident("X2".into()), Eof]
         );
+    }
+
+    #[test]
+    fn identifiers_accept_only_ascii_digits() {
+        let err = tokenize("X²").unwrap_err();
+        assert_eq!(err.message, "unexpected character '²'");
     }
 
     #[test]

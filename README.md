@@ -32,6 +32,20 @@ sipl parse examples/power.sipl
 ```
 
 Every command accepts `--json` and prints one JSON object: `{"ok": true, ...}` or `{"ok": false, "error": {...}}`.
+Invalid arguments (exit code 2) are reported as plain text.
+
+| Command | Fields on success |
+|---------|-------------------|
+| `parse` | `program`: AST with `span` (`start`, `end` byte offsets) on every node |
+| `check` | none |
+| `run` | `state`: variable to value |
+| `trace` | `events`, `state` |
+| `tree` | `tree`: nodes with `label`, `rule`, `span`, `children` |
+| `term` | `notation`: course notation, `term`: term structure |
+
+An error has `kind` (`syntax`, `runtime`, `io`) and `message`, plus `span`, `line` and `column` when it points into the source.
+`trace` keeps `events` on a runtime error. Each event has an `event` field: `BeforeStatement` and `AfterStatement` with `span`,
+`VariableChanged` with `name`, `old`, `new`, `span`, `ConditionEvaluated` with `span`, `value`, and `Finished` with `state`.
 `run` and `trace` take initial values as `VAR=VALUE` and accept `--max-steps N`.
 
 | Exit code | Meaning |

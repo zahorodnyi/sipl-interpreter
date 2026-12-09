@@ -1,11 +1,10 @@
 use std::fmt::Write;
-use std::iter::Peekable;
 use std::vec::IntoIter;
 
 use serde::Serialize;
 
 use crate::ast::*;
-use crate::lexer::{Token, TokenKind, tokenize};
+use crate::lexer::{Token, tokenize};
 use crate::span::SourceSpan;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -21,20 +20,13 @@ impl ParseTree {
         let tokens = tokenize(source).expect("program was parsed from this source");
         let mut builder = Builder {
             source,
-            tokens: tokens.into_iter().peekable(),
+            tokens: tokens.into_iter(),
         };
         builder.program(program)
     }
 
     pub fn is_terminal(&self) -> bool {
         self.children.is_empty()
-    }
-
-    pub fn leaves(&self) -> Vec<&ParseTree> {
-        if self.is_terminal() {
-            return vec![self];
-        }
-        self.children.iter().flat_map(ParseTree::leaves).collect()
     }
 
     pub fn to_text(&self, source: &str) -> String {
@@ -116,7 +108,7 @@ fn escape(text: &str) -> String {
 
 struct Builder<'s> {
     source: &'s str,
-    tokens: Peekable<IntoIter<Token>>,
+    tokens: IntoIter<Token>,
 }
 
 impl Builder<'_> {
@@ -218,14 +210,7 @@ impl Builder<'_> {
 
     fn num(&mut self) -> ParseTree {
         let mut literal = self.leaf();
-        let digits_follow = matches!(
-            self.tokens.peek(),
-            Some(Token {
-                kind: TokenKind::Number(_),
-                ..
-            })
-        );
-        if literal.label == "-" && digits_follow {
+        if literal.label == "-" {
             let digits = self.leaf();
             literal.span = literal.span.merge(digits.span);
             literal.label = format!("-{}", digits.label);
@@ -270,6 +255,13 @@ mod tests {
 
     fn tree(src: &str) -> ParseTree {
         ParseTree::build(&parse(src).unwrap(), src)
+    }
+
+    fn leaves(tree: &ParseTree) -> Vec<&ParseTree> {
+        if tree.is_terminal() {
+            return vec![tree];
+        }
+        tree.children.iter().flat_map(leaves).collect()
     }
 
     #[test]
@@ -335,7 +327,7 @@ Prog [P1] 1:1
     #[test]
     fn leaves_reproduce_program_tokens() {
         let src = "begin if ¬(X = -1) or (Y + 2) > 3 then skip else begin A := (B) end end";
-        let leaves: Vec<_> = tree(src).leaves().iter().map(|l| l.label.clone()).collect();
+        let leaves: Vec<_> = leaves(&tree(src)).iter().map(|l| l.label.clone()).collect();
         let tokens: Vec<_> = src.split_whitespace().collect();
         assert_eq!(leaves.concat(), tokens.concat());
     }
@@ -353,11 +345,11 @@ Prog [P1] 1:1
 
     #[test]
     fn negative_literal_is_one_leaf() {
-        let src = "begin X := - 7 end";
+        let src = "begin X := -7 end";
         let num = &tree(src).children[1].children[2].children[0];
         assert_eq!(num.label, "Num");
         assert_eq!(num.children[0].label, "-7");
-        assert_eq!(num.children[0].span.text(src), "- 7");
+        assert_eq!(num.children[0].span.text(src), "-7");
     }
 
     #[test]

@@ -1,10 +1,14 @@
 (* SIPL grammar, ISO/IEC 14977 EBNF. Precedence-resolved form of the course BNF (P1, S1-S6, A1-A6, B1-B5). *)
+(* Lexical rules: tokens may be separated by any Unicode whitespace; there are no comments;
+   keywords are case-sensitive and cannot be identifiers; "or" and "not" are ASCII spellings of the
+   course symbols; a number is a 64-bit signed integer and its "-" must be adjacent to the digits;
+   all binary operators, including ";", are left-associative. *)
 
 program     = "begin" , stmt , "end" ;
 
-stmt        = simple_stmt , [ ";" , stmt ] ;
+stmt        = simple_stmt , { ";" , simple_stmt } ;
 simple_stmt = ident , ":=" , aexp
-            | "if" , bexp , "then" , simple_stmt , "else" , simple_stmt
+            | "if" , bexp , "then" , stmt , "else" , simple_stmt
             | "while" , bexp , "do" , simple_stmt
             | "begin" , stmt , "end"
             | "skip" ;
@@ -21,7 +25,7 @@ or          = "∨" | "or" ;
 not         = "¬" | "not" ;
 
 number      = [ "-" ] , digit , { digit } ;
-ident       = ( letter | "_" ) , { letter | digit | "_" } - keyword ;
+ident       = ( ( letter | "_" ) , { letter | digit | "_" } ) - keyword ;
 keyword     = "begin" | "end" | "if" | "then" | "else" | "while" | "do" | "skip" | "or" | "not" ;
 digit       = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" ;
 letter      = ? any Unicode alphabetic character ? ;

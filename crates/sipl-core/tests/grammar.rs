@@ -18,7 +18,7 @@ const INVALID: &[(&str, &str)] = &[
     ("unbalanced_parenthesis", "expected ')', found 'end'"),
     (
         "negated_variable",
-        "expected number after '-', found identifier 'Y'",
+        "expected number immediately after '-', found identifier 'Y'",
     ),
 ];
 

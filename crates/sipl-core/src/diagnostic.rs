@@ -32,7 +32,11 @@ impl Diagnostic {
             msg = self.message,
             line_no = pos.line,
             col = pos.column,
-            spaces = " ".repeat(pos.column - 1),
+            spaces = line
+                .chars()
+                .take(pos.column - 1)
+                .map(|c| if c == '\t' { '\t' } else { ' ' })
+                .collect::<String>(),
             carets = "^".repeat(width.max(1)),
         )
     }
@@ -59,6 +63,14 @@ mod tests {
             diag.render(src, "a.sipl"),
             "error: unexpected character '@'\n --> a.sipl:2:8\n  |\n2 |   X := @\n  |        ^\n"
         );
+    }
+
+    #[test]
+    fn render_keeps_tabs_before_caret() {
+        let src = "begin\n\tX := @\nend";
+        let at = src.find('@').unwrap();
+        let diag = Diagnostic::new("unexpected character '@'", SourceSpan::new(at, at + 1));
+        assert!(diag.render(src, "a.sipl").ends_with("  | \t     ^\n"));
     }
 
     #[test]

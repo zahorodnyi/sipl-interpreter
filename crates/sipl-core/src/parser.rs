@@ -56,15 +56,15 @@ impl Parser {
     }
 
     fn stmt(&mut self) -> PResult<Stmt> {
-        let first = self.simple_stmt()?;
-        if self.eat(&TokenKind::Semicolon).is_none() {
-            return Ok(first);
+        let mut lhs = self.simple_stmt()?;
+        while self.eat(&TokenKind::Semicolon).is_some() {
+            let rhs = self.simple_stmt()?;
+            lhs = Stmt {
+                span: lhs.span.merge(rhs.span),
+                kind: StmtKind::Seq(Box::new(lhs), Box::new(rhs)),
+            };
         }
-        let rest = self.stmt()?;
-        Ok(Stmt {
-            span: first.span.merge(rest.span),
-            kind: StmtKind::Seq(Box::new(first), Box::new(rest)),
-        })
+        Ok(lhs)
     }
 
     fn simple_stmt(&mut self) -> PResult<Stmt> {
@@ -85,7 +85,7 @@ impl Parser {
                 self.advance();
                 let cond = self.bexpr()?;
                 self.expect(TokenKind::Then)?;
-                let then_branch = Box::new(self.simple_stmt()?);
+                let then_branch = Box::new(self.stmt()?);
                 self.expect(TokenKind::Else)?;
                 StmtKind::If {
                     cond,
@@ -153,13 +153,16 @@ impl Parser {
                 AExprKind::Num(n)
             }
             TokenKind::Minus => {
-                self.advance();
-                match self.peek().kind {
-                    TokenKind::Number(n) => {
+                let minus = self.advance().span;
+                match self.peek() {
+                    &Token {
+                        kind: TokenKind::Number(n),
+                        span,
+                    } if span.start == minus.end => {
                         self.advance();
                         AExprKind::Num(-n)
                     }
-                    _ => return Err(self.error("expected number after '-'")),
+                    _ => return Err(self.error("expected number immediately after '-'")),
                 }
             }
             TokenKind::Ident(name) => {
@@ -298,13 +301,29 @@ mod tests {
     }
 
     #[test]
-    fn sequence_is_right_associative_and_binds_looser_than_while() {
-        let StmtKind::Seq(first, rest) = body("begin while X > 0 do X := X - 1; skip; skip end")
+    fn sequence_is_left_associative_and_binds_looser_than_while() {
+        let StmtKind::Seq(first, last) = body("begin while X > 0 do X := X - 1; skip; skip end")
         else {
             panic!("expected sequence");
         };
-        assert!(matches!(first.kind, StmtKind::While { .. }));
-        assert!(matches!(rest.kind, StmtKind::Seq(..)));
+        let StmtKind::Seq(while_stmt, _) = first.kind else {
+            panic!("expected nested sequence on the left");
+        };
+        assert!(matches!(while_stmt.kind, StmtKind::While { .. }));
+        assert!(matches!(last.kind, StmtKind::Skip));
+    }
+
+    #[test]
+    fn then_branch_may_be_a_sequence_but_else_binds_tighter() {
+        let StmtKind::Seq(first, _) =
+            body("begin if X > 0 then X := 1; Y := 2 else skip; skip end")
+        else {
+            panic!("expected sequence");
+        };
+        let StmtKind::If { then_branch, .. } = first.kind else {
+            panic!("expected if");
+        };
+        assert!(matches!(then_branch.kind, StmtKind::Seq(..)));
     }
 
     #[test]
@@ -385,10 +404,22 @@ mod tests {
         assert_eq!(
             error("begin X := -Y end"),
             (
-                "expected number after '-', found identifier 'Y'".into(),
+                "expected number immediately after '-', found identifier 'Y'".into(),
                 "Y"
             )
         );
+    }
+
+    #[test]
+    fn rejects_space_inside_negative_literal() {
+        assert_eq!(
+            error("begin X := - 7 end"),
+            (
+                "expected number immediately after '-', found number 7".into(),
+                "7"
+            )
+        );
+        assert_eq!(assigned("1 - 7").span.text("begin X := 1 - 7 end"), "1 - 7");
     }
 
     #[test]

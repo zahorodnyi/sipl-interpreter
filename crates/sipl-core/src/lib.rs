@@ -16,5 +16,3 @@ pub use parser::parse;
 pub use semantics::{Term, sem_p};
 pub use span::SourceSpan;
 pub use trace::{Event, Trace, trace};
-
-pub const VERSION: &str = env!("CARGO_PKG_VERSION");

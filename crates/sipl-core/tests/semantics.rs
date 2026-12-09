@@ -7,6 +7,9 @@ fn examples_match_golden_terms() {
     let mut checked = 0;
     for entry in fs::read_dir(root.join("../../examples")).unwrap() {
         let path = entry.unwrap().path();
+        if path.extension().is_none_or(|ext| ext != "sipl") {
+            continue;
+        }
         let name = path.file_stem().unwrap().to_str().unwrap();
         let golden = root.join("tests/golden").join(format!("{name}.term"));
         let expected = fs::read_to_string(&golden)

@@ -111,6 +111,13 @@ struct Report {
 }
 
 impl Report {
+    fn text(text: String) -> Self {
+        Self {
+            text,
+            ..Self::default()
+        }
+    }
+
     fn field(mut self, key: &str, value: Value) -> Self {
         self.fields.insert(key.to_owned(), value);
         self
@@ -127,25 +134,24 @@ impl Report {
 fn main() -> ExitCode {
     let cli = Cli::parse();
     let file = cli.command.file();
-    let report = match fs::read_to_string(file) {
+    let (source, report) = match fs::read_to_string(file) {
         Ok(source) => {
             let report = execute(&cli.command, &source);
-            print(&report, cli.json, &source, file);
-            report
+            (source, report)
         }
-        Err(err) => {
-            let report = Report {
+        Err(err) => (
+            String::new(),
+            Report {
                 failure: Some(Failure {
                     kind: Kind::Io,
                     message: format!("cannot read {}: {err}", file.display()),
                     span: None,
                 }),
                 ..Report::default()
-            };
-            print(&report, cli.json, "", file);
-            report
-        }
+            },
+        ),
     };
+    print(&report, cli.json, &source, file);
     report
         .failure
         .map_or(ExitCode::SUCCESS, |f| ExitCode::from(f.kind.exit_code()))
@@ -157,11 +163,9 @@ fn execute(command: &Command, source: &str) -> Report {
         Err(diag) => return Report::failed(Kind::Syntax, diag),
     };
     match command {
-        Command::Parse { .. } => Report {
-            text: format!("{program:#?}"),
-            ..Report::default()
+        Command::Parse { .. } => {
+            Report::text(format!("{program:#?}")).field("program", json!(program))
         }
-        .field("program", json!(program)),
         Command::Tree { dot, .. } => {
             let tree = ParseTree::build(&program, source);
             let text = if *dot {
@@ -169,32 +173,18 @@ fn execute(command: &Command, source: &str) -> Report {
             } else {
                 tree.to_text(source)
             };
-            Report {
-                text: text.trim_end().to_owned(),
-                ..Report::default()
-            }
-            .field("tree", json!(tree))
+            Report::text(text.trim_end().to_owned()).field("tree", json!(tree))
         }
         Command::Term { .. } => {
             let term = sem_p(&program);
             let notation = term.to_string();
-            Report {
-                text: notation.clone(),
-                ..Report::default()
-            }
-            .field("notation", json!(notation))
-            .field("term", json!(term))
+            Report::text(notation.clone())
+                .field("notation", json!(notation))
+                .field("term", json!(term))
         }
-        Command::Check { .. } => Report {
-            text: "ok".to_owned(),
-            ..Report::default()
-        },
+        Command::Check { .. } => Report::text("ok".to_owned()),
         Command::Run(exec) => match run(&program, initial_state(exec), exec.max_steps) {
-            Ok(state) => Report {
-                text: format_state(&state),
-                ..Report::default()
-            }
-            .field("state", json!(state)),
+            Ok(state) => Report::text(format_state(&state)).field("state", json!(state)),
             Err(diag) => Report::failed(Kind::Runtime, diag),
         },
         Command::Trace(exec) => {
@@ -205,11 +195,7 @@ fn execute(command: &Command, source: &str) -> Report {
                 .map(|event| format_event(event, source))
                 .collect::<Vec<_>>()
                 .join("\n");
-            let mut report = Report {
-                text,
-                ..Report::default()
-            }
-            .field("events", json!(trace.events));
+            let mut report = Report::text(text).field("events", json!(trace.events));
             match trace.outcome {
                 Ok(state) => report = report.field("state", json!(state)),
                 Err(diag) => report.failure = Some(Failure::from_diagnostic(Kind::Runtime, diag)),
