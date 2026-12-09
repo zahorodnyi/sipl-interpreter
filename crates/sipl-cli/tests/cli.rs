@@ -198,3 +198,51 @@ fn invalid_arguments_exit_with_2() {
     assert_eq!(code(&sipl(&["run", "examples/power.sipl", "=5"])), 2);
     assert_eq!(code(&sipl(&["compile", "examples/power.sipl"])), 2);
 }
+
+#[test]
+fn tree_prints_derivation_tree() {
+    let output = sipl(&["tree", "grammar/valid/assignment.sipl"]);
+    assert_eq!(code(&output), 0);
+    assert_eq!(
+        stdout(&output),
+        "Prog [P1] 1:1\n├── 'begin' 1:1\n├── Stm [S1] 1:7\n│   ├── Var 1:7\n│   │   └── 'X' 1:7\n│   ├── ':=' 1:9\n│   └── Aexp [A1] 1:12\n│       └── Num 1:12\n│           └── '42' 1:12\n└── 'end' 1:15\n"
+    );
+}
+
+#[test]
+fn tree_json_and_dot_formats() {
+    let (status, value) = json(&["tree", "examples/power.sipl"]);
+    assert_eq!(status, 0);
+    assert_eq!(keys(&value), ["ok", "tree"]);
+    assert_eq!(keys(&value["tree"]), ["children", "label", "rule", "span"]);
+    assert_eq!(value["tree"]["rule"], "P1");
+
+    let output = sipl(&["tree", "examples/power.sipl", "--dot"]);
+    assert_eq!(code(&output), 0);
+    assert!(stdout(&output).starts_with("digraph ParseTree {"));
+    assert_eq!(
+        code(&sipl(&["tree", "examples/power.sipl", "--dot", "--json"])),
+        2
+    );
+}
+
+#[test]
+fn tree_reports_syntax_errors() {
+    assert_eq!(code(&sipl(&["tree", "grammar/invalid/missing_do.sipl"])), 1);
+}
+
+#[test]
+fn term_prints_course_notation() {
+    let output = sipl(&["term", "examples/power.sipl"]);
+    assert_eq!(code(&output), 0);
+    assert_eq!(
+        stdout(&output),
+        "AS^R(1) · WH(S^2(gr, Y⇒, 0), AS^R(S^2(mult, R⇒, X⇒)) · AS^Y(S^2(sub, Y⇒, 1)))\n"
+    );
+
+    let (status, value) = json(&["term", "grammar/valid/skip.sipl"]);
+    assert_eq!(status, 0);
+    assert_eq!(keys(&value), ["notation", "ok", "term"]);
+    assert_eq!(value["notation"], "id");
+    assert_eq!(value["term"], "Id");
+}
