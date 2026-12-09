@@ -5,7 +5,8 @@ use std::process::ExitCode;
 use clap::{Args, Parser, Subcommand};
 use serde_json::{Map, Value, json};
 use sipl_core::{
-    DEFAULT_MAX_STEPS, Diagnostic, Event, ParseTree, SourceSpan, State, parse, run, sem_p, trace,
+    DEFAULT_MAX_STEPS, Diagnostic, Event, ParseTree, SourceSpan, State, derivation, parse, run,
+    sem_p, trace,
 };
 
 #[derive(Parser)]
@@ -28,7 +29,11 @@ enum Command {
     #[command(about = "Run a program and print every execution event")]
     Trace(Exec),
     #[command(about = "Print the semantic term of a program")]
-    Term { file: PathBuf },
+    Term {
+        file: PathBuf,
+        #[arg(long, help = "Also print every applied NS_* rule")]
+        steps: bool,
+    },
     #[command(about = "Print the derivation tree of a program")]
     Tree {
         file: PathBuf,
@@ -55,7 +60,7 @@ impl Command {
         match self {
             Command::Parse { file }
             | Command::Check { file }
-            | Command::Term { file }
+            | Command::Term { file, .. }
             | Command::Tree { file, .. } => file,
             Command::Run(exec) | Command::Trace(exec) => &exec.file,
         }
@@ -175,11 +180,24 @@ fn execute(command: &Command, source: &str) -> Report {
             };
             Report::text(text.trim_end().to_owned()).field("tree", json!(tree))
         }
-        Command::Term { .. } => {
+        Command::Term { steps, .. } => {
             let term = sem_p(&program);
             let notation = term.to_string();
-            Report::text(notation.clone())
+            if !steps {
+                return Report::text(notation.clone())
+                    .field("notation", json!(notation))
+                    .field("term", json!(term));
+            }
+            let steps = derivation(&program, source);
+            let mut text: String = steps
+                .iter()
+                .map(|step| format!("{:<12} {} = {}\n", step.rule, step.lhs, step.rhs))
+                .collect();
+            text.push('\n');
+            text.push_str(&notation);
+            Report::text(text)
                 .field("notation", json!(notation))
+                .field("steps", json!(steps))
                 .field("term", json!(term))
         }
         Command::Check { .. } => Report::text("ok".to_owned()),

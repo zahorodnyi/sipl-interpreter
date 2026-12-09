@@ -246,3 +246,24 @@ fn term_prints_course_notation() {
     assert_eq!(value["notation"], "id");
     assert_eq!(value["term"], "Id");
 }
+
+#[test]
+fn term_steps_list_applied_rules() {
+    let output = sipl(&["term", "grammar/valid/assignment.sipl", "--steps"]);
+    assert_eq!(code(&output), 0);
+    assert_eq!(
+        stdout(&output),
+        "NS_Prog      sem_P(begin X := 42 end) = sem_S(X := 42)\n\
+         NS_Stm_As    sem_S(X := 42) = AS^X(sem_A(42))\n\
+         NS_A_Num     sem_A(42) = 4̅2̅\n\
+         \n\
+         AS^X(4̅2̅)\n"
+    );
+
+    let (status, value) = json(&["term", "examples/power.sipl", "--steps"]);
+    assert_eq!(status, 0);
+    assert_eq!(keys(&value), ["notation", "ok", "steps", "term"]);
+    let first = &value["steps"][0];
+    assert_eq!(keys(first), ["lhs", "rhs", "rule", "span"]);
+    assert_eq!(first["rule"], "NS_Prog");
+}

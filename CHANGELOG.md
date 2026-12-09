@@ -3,6 +3,12 @@
 All notable changes to this project are documented in this file.
 The format follows Keep a Changelog and the project uses Semantic Versioning.
 
+## [0.2.0] - 2026-12-09
+
+### Added
+
+- `sipl term --steps` prints every applied `NS_*` rule from program to semantic term (SEM-01)
+
 ## [0.1.0] - 2026-12-09
 
 ### Added

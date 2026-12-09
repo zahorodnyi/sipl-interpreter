@@ -28,6 +28,7 @@ sipl trace examples/power.sipl X=5 Y=2
 sipl tree  examples/power.sipl
 sipl tree  examples/power.sipl --dot | dot -Tsvg > tree.svg
 sipl term  examples/power.sipl
+sipl term  examples/power.sipl --steps
 sipl parse examples/power.sipl
 ```
 
@@ -41,7 +42,7 @@ Invalid arguments (exit code 2) are reported as plain text.
 | `run` | `state`: variable to value |
 | `trace` | `events`, `state` |
 | `tree` | `tree`: nodes with `label`, `rule`, `span`, `children` |
-| `term` | `notation`: course notation, `term`: term structure |
+| `term` | `notation`: course notation, `term`: term structure, `steps` with `--steps`: applied `NS_*` rules |
 
 An error has `kind` (`syntax`, `runtime`, `io`) and `message`, plus `span`, `line` and `column` when it points into the source.
 `trace` keeps `events` on a runtime error. Each event has an `event` field: `BeforeStatement` and `AfterStatement` with `span`,
